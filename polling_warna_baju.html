@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#6c4cf1">
+  <title>Polling Warna Baju</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#211d32;background:#f6f4ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top right,#e8e1ff,transparent 38%),#f7f6fb}
+    .wrap{width:min(920px,92%);margin:36px auto 60px}
+    header{text-align:center;margin-bottom:24px}
+    .tag{display:inline-block;padding:7px 12px;border-radius:99px;background:#ece7ff;color:#6042d8;font-size:12px;font-weight:800;letter-spacing:.08em}
+    h1{font-size:clamp(30px,6vw,48px);margin:14px 0 8px;letter-spacing:-.04em}
+    .sub{color:#706b7d;margin:0}
+    .panel{background:#fff;border:1px solid #ece9f4;border-radius:24px;padding:clamp(18px,4vw,30px);box-shadow:0 16px 50px #30205c0d;margin-top:22px}
+    .panel h2{margin:0 0 6px;font-size:21px}.hint{margin:0 0 20px;color:#777184;font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px}
+    .color{border:2px solid transparent;background:#fff;border-radius:16px;padding:10px;text-align:left;cursor:pointer;transition:.16s;box-shadow:0 2px 10px #20143b0b}
+    .color:hover{transform:translateY(-2px);border-color:#c9bfff}.color.selected{border-color:#6c4cf1;background:#f6f3ff}
+    .swatch{height:66px;border-radius:11px;border:1px solid #00000012;margin-bottom:9px}
+    .name{font-weight:750;font-size:14px}.hex{font-size:11px;color:#898394;margin-top:2px}
+    .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:20px}
+    button.primary{border:0;background:#6c4cf1;color:white;border-radius:12px;padding:13px 20px;font-weight:800;font-size:14px;cursor:pointer}
+    button.primary:disabled{opacity:.45;cursor:not-allowed}
+    .status{font-size:13px;color:#777184}.notice{margin-top:14px;padding:12px 14px;background:#f5f2ff;border-radius:12px;color:#5c4b8c;font-size:13px;line-height:1.5}
+    .stats{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 20px}
+    .stat{flex:1;min-width:130px;background:#f8f7fc;border-radius:14px;padding:14px}
+    .stat strong{display:block;font-size:25px}.stat span{color:#7a7487;font-size:12px}
+    .result{margin:14px 0}.result-top{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:7px}
+    .track{height:12px;border-radius:99px;background:#efedf4;overflow:hidden}.fill{height:100%;border-radius:99px;min-width:0}
+    .empty{color:#827c8e;background:#faf9fc;padding:18px;border-radius:12px;text-align:center;font-size:14px}
+    footer{text-align:center;color:#9690a0;font-size:12px;margin:22px 0}
+    @media(max-width:480px){.wrap{margin-top:24px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="tag">VOTING ONLINE</span>
+    <h1>🎨 Polling Warna Baju</h1>
+    <p class="sub">Pilih warna baju favoritmu dan lihat hasil pilihan semua orang.</p>
+  </header>
+
+  <section class="panel">
+    <h2>Pilih warna favoritmu</h2>
+    <p class="hint">Pilih satu warna, lalu tekan tombol Kirim Vote.</p>
+    <div class="grid" id="colors"></div>
+    <div class="actions">
+      <button class="primary" id="voteBtn" disabled>Kirim Vote</button>
+      <span class="status" id="voteStatus">Pilih salah satu warna terlebih dahulu.</span>
+    </div>
+    <div class="notice" id="setupNotice" hidden>
+      Website belum tersambung ke database online. Isi konfigurasi Firebase di bagian petunjuk agar suara semua pengunjung terkumpul bersama.
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>📊 Hasil polling</h2>
+    <p class="hint">Hasil diperbarui otomatis saat ada suara baru.</p>
+    <div class="stats">
+      <div class="stat"><strong id="total">0</strong><span>Total suara</span></div>
+      <div class="stat"><strong id="leader">—</strong><span>Warna teratas</span></div>
+    </div>
+    <div id="results"><div class="empty">Belum ada suara. Jadilah yang pertama memilih!</div></div>
+  </section>
+  <footer>Polling Warna Baju · Pilih warna dengan bijak ✨</footer>
+</div>
+
+<script type="module">
+  // LANGKAH SETUP: ganti nilai di bawah dengan konfigurasi Firebase milikmu.
+  // Aktifkan Authentication > Anonymous dan buat Realtime Database.
+  const firebaseConfig = {
+    apiKey: "ISI_API_KEY",
+    authDomain: "ISI_PROJECT_ID.firebaseapp.com",
+    databaseURL: "ISI_DATABASE_URL",
+    projectId: "ISI_PROJECT_ID",
+    appId: "ISI_APP_ID"
+  };
+
+  const palette = [
+    ["Merah","#F44336"],["Biru","#2563EB"],["Hijau","#16A34A"],
+    ["Kuning","#FACC15"],["Ungu","#9333EA"],["Pink","#EC4899"],
+    ["Oranye","#F97316"],["Hitam","#222222"],["Putih","#FFFFFF"],
+    ["Cokelat","#795548"],["Abu-abu","#9CA3AF"],["Cyan","#06B6D4"],
+    ["Navy","#172554"],["Krem","#F5E6C8"],["Marun","#800000"],
+    ["Mint","#98FF98"],["Lilac","#C8A2C8"],["Toska","#20B2AA"]
+  ];
+
+  const colorsEl = document.getElementById("colors");
+  const voteBtn = document.getElementById("voteBtn");
+  const statusEl = document.getElementById("voteStatus");
+  const resultsEl = document.getElementById("results");
+  const totalEl = document.getElementById("total");
+  const leaderEl = document.getElementById("leader");
+  const setupNotice = document.getElementById("setupNotice");
+  let selected = null, db = null, authUser = null, online = false;
+
+  palette.forEach(([name,hex]) => {
+    const btn = document.createElement("button");
+    btn.className = "color";
+    btn.type = "button";
+    btn.innerHTML = `<div class="swatch" style="background:${hex}"></div><div class="name">${name}</div><div class="hex">${hex}</div>`;
+    btn.addEventListener("click", () => {
+      selected = {name,hex};
+      document.querySelectorAll(".color").forEach(x => x.classList.remove("selected"));
+      btn.classList.add("selected");
+      voteBtn.disabled = !online;
+      statusEl.textContent = online ? `Pilihanmu: ${name}` : "Database belum disiapkan.";
+    });
+    colorsEl.appendChild(btn);
+  });
+
+  function renderVotes(votes) {
+    const counts = Object.fromEntries(palette.map(([n]) => [n,0]));
+    Object.values(votes || {}).forEach(v => { if (counts[v] !== undefined) counts[v]++; });
+    const total = Object.values(counts).reduce((a,b)=>a+b,0);
+    totalEl.textContent = total;
+    const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+    leaderEl.textContent = total ? (sorted[0][1] ? sorted[0][0] : "—") : "—";
+    if (!total) { resultsEl.innerHTML = '<div class="empty">Belum ada suara. Jadilah yang pertama memilih!</div>'; return; }
+    resultsEl.innerHTML = "";
+    sorted.filter(([,n])=>n>0).forEach(([name,count]) => {
+      const hex = palette.find(([n])=>n===name)[1];
+      const pct = total ? count/total*100 : 0;
+      const row = document.createElement("div");
+      row.className = "result";
+      row.innerHTML = `<div class="result-top"><span><b>${name}</b> · ${count} suara</span><b>${pct.toFixed(1)}%</b></div><div class="track"><div class="fill" style="width:${pct}%;background:${hex};${hex==="#FFFFFF"?"border:1px solid #ccc;":""}"></div></div>`;
+      resultsEl.appendChild(row);
+    });
+  }
+
+  const configured = firebaseConfig.apiKey !== "ISI_API_KEY" &&
+                     firebaseConfig.projectId !== "ISI_PROJECT_ID" &&
+                     firebaseConfig.databaseURL !== "ISI_DATABASE_URL";
+
+  if (configured) {
+    try {
+      const [{initializeApp},{getDatabase,ref,onValue,runTransaction},{getAuth,signInAnonymously}] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js")
+      ]);
+      const app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      const auth = getAuth(app);
+      const credential = await signInAnonymously(auth);
+      authUser = credential.user;
+      online = true;
+      voteBtn.disabled = !selected;
+      statusEl.textContent = "Terhubung. Suaramu hanya bisa dikirim satu kali per akun/perangkat anonim ini.";
+      onValue(ref(db,"votes"), snap => renderVotes(snap.val() || {}));
+      voteBtn.addEventListener("click", async () => {
+        if (!selected || !authUser) return;
+        voteBtn.disabled = true;
+        statusEl.textContent = "Mengirim vote...";
+        try {
+          const ownVote = ref(db,`votes/${authUser.uid}`);
+          const result = await runTransaction(ownVote, current => current === null ? selected.name : current);
+          if (result.committed) statusEl.textContent = `Vote berhasil! Pilihanmu: ${selected.name}.`;
+          else statusEl.textContent = `Kamu sudah pernah voting: ${result.snapshot.val()}.`;
+        } catch(e) {
+          statusEl.textContent = "Vote gagal dikirim. Periksa koneksi dan aturan database.";
+          voteBtn.disabled = false;
+        }
+      });
+    } catch(e) {
+      setupNotice.hidden = false;
+      statusEl.textContent = "Gagal terhubung ke Firebase. Periksa konfigurasi dan pengaturan database.";
+    }
+  } else {
+    setupNotice.hidden = false;
+    statusEl.textContent = "Mode pratinjau: sambungkan Firebase agar voting online aktif.";
+    renderVotes({});
+  }
+</script>
+</body>
+</html>
